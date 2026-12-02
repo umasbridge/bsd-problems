@@ -55,6 +55,16 @@ export async function mountBridgePlayerForProblem(container, problem, options = 
   const { mountBridgePlayer } = await import('/bridge-lib/bridge-player/BridgePlayer.js');
   const userSide = globalThis.bpPlay.sideOf(seats.userSeats[0]);
   const userIsDeclarer = userSide === globalThis.bpPlay.sideOf(seats.declarer);
+  // Bridge Master: when the problem has a spec (bridge-engine data/bridge-master), the
+  // defenders' hidden cards adjust to the user's play so only the book's line succeeds.
+  // Every declarer problem gets double-dummy defenders (ddDefence below).
+  let bridgeMaster = null;
+  if (userIsDeclarer && options.bridgeMaster !== false) {
+    try {
+      const { findBridgeMasterSpec } = await import('/bridge-engine/src/adaptive.js');
+      bridgeMaster = await findBridgeMasterSpec(problem.problem_id || problem.id);
+    } catch { bridgeMaster = null; }
+  }
 
   return mountBridgePlayer(container, {
     lin,
@@ -70,6 +80,9 @@ export async function mountBridgePlayerForProblem(container, problem, options = 
     autoplay: true,
     // After the computer completes a trick it waits for ▶ before leading again.
     pauseAfterTrick: true,
+    bridgeMaster,
+    // Declarer problems: double-dummy defenders, not the card-selection engine.
+    ddDefence: userIsDeclarer,
     cardingNS: options.cardingNS || 'UDCA',
     cardingEW: options.cardingEW || 'UDCA',
     // Convert BridgePlayer's { state, contractData } into the attempt row the
