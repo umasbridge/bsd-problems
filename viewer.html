@@ -1102,8 +1102,13 @@ function withLinDeal(p) {
   if (!p?.lin || !globalThis.bpLin?.dealFromLin) return p;
   const deal = globalThis.bpLin.dealFromLin(p.lin);
   if (!deal) return p;
-  const { contract, lead, dealer, vulnerability, ...rest } = deal;
-  return { ...p, ...rest };
+  // The LIN is the record: its dealer, vulnerability, contract and lead win.
+  // Only a bidding problem's LIN (incomplete auction) has no contract/lead;
+  // those stay in the contract/lead columns.
+  const merged = { ...p, ...deal };
+  if (!deal.contract) merged.contract = p.contract;
+  if (!deal.lead) merged.lead = p.lead;
+  return merged;
 }
 
 /* Anchors written by the new editor are zero-width-space-wrapped diag ids:

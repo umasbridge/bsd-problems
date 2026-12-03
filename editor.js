@@ -78,13 +78,12 @@ function withLinDeal(problem) {
   if (!problem?.lin || !globalThis.bpLin?.dealFromLin) return problem;
   const deal = globalThis.bpLin.dealFromLin(problem.lin);
   if (!deal) return problem;
-  // Exclude contract/lead from the LIN-derived spread: for bidding problems
-  // the auction is incomplete so dealFromLin returns '' for both. Use the
-  // DB values (already on `problem`) instead, same as viewer.html does.
-  const { contract: _c, lead: _l, ...rest } = deal;
-  const merged = { ...problem, ...rest };
-  if (!merged.contract && deal.contract) merged.contract = deal.contract;
-  if (!merged.lead && deal.lead) merged.lead = deal.lead;
+  // The LIN is the record: its contract and lead win. Only a bidding
+  // problem's LIN (incomplete auction) has none; then the contract/lead
+  // columns are used, same as viewer.html.
+  const merged = { ...problem, ...deal };
+  if (!deal.contract) merged.contract = problem.contract;
+  if (!deal.lead) merged.lead = problem.lead;
   return merged;
 }
 
@@ -1369,11 +1368,17 @@ async function onSaveActiveTab() {
       const canon = globalThis.bpLin.canonicalize({ ..._editor, ...patch });
       validatePlayForSave(patch, canon.lin);
       if (_activeTab === 'problem') {
+        // The LIN carries the deal, auction, contract and lead; the contract
+        // and lead columns only hold what an incomplete auction's LIN can't
+        // (bidding problems), else they're cleared so no stale copy remains.
+        const fromLin = globalThis.bpLin.dealFromLin?.(canon.lin) || {};
         patch = {
           problem_text: patch.problem_text,
           problem_visible_hands: patch.problem_visible_hands,
           format: patch.format,
           lin: canon.lin,
+          contract: fromLin.contract ? null : (patch.contract || null),
+          lead: fromLin.lead ? null : (patch.lead || null),
         };
       }
       result = await updateProblem(_editor.id, patch);

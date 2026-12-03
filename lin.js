@@ -465,9 +465,16 @@ function dealFromLin(lin) {
       if (card) play.push(SUIT_SYM[card.suit] + (card.rank === 'T' ? '10' : card.rank));
     }
   }
-  const final = finalContractFromCalls(calls.map(callToLin).filter(Boolean));
-  const contract = final?.bid
-    ? final.bid.replace(/N$/, 'NT') + (final.doubled === 'd' ? 'X' : final.doubled === 'r' ? 'XX' : '')
+  const linCalls = calls.map(callToLin).filter(Boolean);
+  const final = finalContractFromCalls(linCalls);
+  // Same shape as the contract column ('4♠ S', '3NT W', '4♥X S').
+  const SYM = { S: '♠', H: '♥', D: '♦', C: '♣', N: 'NT' };
+  const declarer = final?.bid ? declarerFromCalls(linCalls, dealer) : null;
+  // Only a finished auction (a bid, then three passes) names the contract.
+  const done = linCalls.length >= 4 && linCalls.slice(-3).every(c => c === 'p') && /^[1-7]/.test(final?.bid || '');
+  const contract = done
+    ? final.bid[0] + SYM[final.bid[1].toUpperCase()] + (final.doubled === 'd' ? 'X' : final.doubled === 'r' ? 'XX' : '')
+      + (declarer ? ' ' + declarer : '')
     : '';
   return {
     dealer,
