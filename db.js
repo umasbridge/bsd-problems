@@ -29,21 +29,7 @@ export async function canEdit() {
   return _canEditCache;
 }
 
-// Fields that are part of the "source problem" — captured into
-// original_snapshot on the very first edit so the row can be reverted later.
-export const SNAPSHOT_FIELDS = [
-  'lin',
-  'problem_visible_hands',
-  'problem_text',
-  'solution',
-  'embedded_diagrams',
-  'book_title',
-  'author',
-  'chapter',
-  'problem_number',
-];
-
-// Fields that are post-source metadata — NOT snapshotted, NOT reverted.
+// Post-source metadata fields.
 export const META_FIELDS = ['subcategory', 'format', 'tags', 'level'];
 
 // Tags/level-only quick path used by the legacy modals during Phase 1.
@@ -72,32 +58,12 @@ export async function readProblemTagsLevel(id) {
   return data;
 }
 
-// Update an existing problem with arbitrary fields.
-// If the patch touches any SNAPSHOT_FIELDS and the row's original_snapshot
-// is currently NULL, the *current* (pre-edit) values of those fields are
-// captured into original_snapshot first, so the edit is reversible.
+// Update an existing problem with arbitrary fields. An edit is final: no
+// pre-edit copy is kept.
 export async function updateProblem(id, patch) {
-  const touchesSnapshotField = Object.keys(patch).some(k => SNAPSHOT_FIELDS.includes(k));
-  const finalPatch = { ...patch, updated_at: new Date().toISOString() };
-
-  if (touchesSnapshotField) {
-    const selectCols = ['id', 'original_snapshot', ...SNAPSHOT_FIELDS].join(', ');
-    const { data: row, error: readErr } = await supabase
-      .from('bp_problems')
-      .select(selectCols)
-      .eq('id', id)
-      .single();
-    if (readErr) throw readErr;
-    if (!row.original_snapshot) {
-      const snapshot = {};
-      for (const k of SNAPSHOT_FIELDS) snapshot[k] = row[k] ?? null;
-      finalPatch.original_snapshot = snapshot;
-    }
-  }
-
   const { data, error } = await supabase
     .from('bp_problems')
-    .update(finalPatch)
+    .update({ ...patch, updated_at: new Date().toISOString() })
     .eq('id', id)
     .select('*')
     .single();
@@ -117,39 +83,6 @@ export async function insertProblem(payload) {
   const { data, error } = await supabase
     .from('bp_problems')
     .insert({ ...canonicalPayload, updated_at: new Date().toISOString() })
-    .select('*')
-    .single();
-  if (error) throw error;
-  return data;
-}
-
-// Restore a problem to the values captured in original_snapshot, then clear
-// original_snapshot. No-op if the row was never edited.
-export async function resetToOriginal(id) {
-  const { data: row, error: readErr } = await supabase
-    .from('bp_problems')
-    .select('id, original_snapshot')
-    .eq('id', id)
-    .single();
-  if (readErr) throw readErr;
-  if (!row.original_snapshot) {
-    throw new Error('Nothing to reset — this problem has no original_snapshot.');
-  }
-  const patch = {
-    ...row.original_snapshot,
-    original_snapshot: null,
-    updated_at: new Date().toISOString(),
-  };
-  // Snapshots made before LIN became authoritative contain the former deal
-  // columns. Convert those once during restore, then never write them back.
-  if (!patch.lin && globalThis.bpLin) patch.lin = globalThis.bpLin.canonicalize(patch).lin;
-  for (const key of ['hands_structured', 'dealer', 'vulnerability', 'bidding', 'contract', 'lead', 'play']) {
-    delete patch[key];
-  }
-  const { data, error } = await supabase
-    .from('bp_problems')
-    .update(patch)
-    .eq('id', id)
     .select('*')
     .single();
   if (error) throw error;

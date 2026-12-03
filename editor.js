@@ -18,7 +18,6 @@
 import {
   insertProblem,
   updateProblem,
-  resetToOriginal,
   readProblem,
   listTagsForCategory,
   addTagToRegistry,
@@ -1424,12 +1423,6 @@ function collectAllTabState() {
 function rebuildShellHeader() {
   const h2 = _modalEl.querySelector('.editor-header h2');
   if (h2) h2.textContent = `Edit problem — ${_editor.book_title || 'Untitled'} ${_editor.problem_number || ''}`.trim();
-}
-
-// ─── Reset to original (called from outside) ──────────────────────────────
-
-export async function revertProblem(id) {
-  return await resetToOriginal(id);
 }
 
 export async function reloadProblem(id) {

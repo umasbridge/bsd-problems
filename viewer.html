@@ -1763,7 +1763,6 @@ function renderSourceInner(p) {
       <div class="source-row"><span class="source-label">Author:</span><span>${escapeHtml(p.author)}</span></div>
       ${p.chapter ? `<div class="source-row"><span class="source-label">Chapter:</span><span>${escapeHtml(p.chapter)}</span></div>` : ''}
       <div class="source-row"><span class="source-label">Problem #:</span><span>${escapeHtml(p.problem_number)}</span></div>
-      ${p.original_snapshot ? `<div class="source-row" style="margin-top:12px"><span class="edited-badge">Edited</span> <button class="btn btn-danger" id="sourceResetBtn" style="margin-left:8px">Reset to original</button></div>` : ''}
     </div>
   `;
 }
@@ -2964,21 +2963,11 @@ function show(i) {
   const srcBtn = document.getElementById('showSourceBtn');
   if (srcBtn) srcBtn.addEventListener('click', () => {
     openContentModal(`Source ${num}`, renderSourceInner(p));
-    const sourceResetBtn = document.getElementById('sourceResetBtn');
-    if (sourceResetBtn) sourceResetBtn.addEventListener('click', () => {
-      document.getElementById('contentModal').classList.add('hidden');
-      onResetClick(p);
-    });
   });
   const notesBtn = document.getElementById('myNotesBtn');
   if (notesBtn) notesBtn.addEventListener('click', () => handleOpenNotes(p.problem_id, num));
   const editBtn = document.getElementById('editBtn');
   if (editBtn) editBtn.addEventListener('click', () => window.bpEditor?.openEditor(p, { onSave: onProblemSaved }));
-  const resetBtn = document.getElementById('resetBtn');
-  if (resetBtn && p.original_snapshot) {
-    resetBtn.classList.remove('hidden');
-    resetBtn.addEventListener('click', () => onResetClick(p));
-  }
   if (isSavedSet) setupActionMenu();
 }
 
@@ -2995,16 +2984,6 @@ function onProblemSaved(updated) {
     if (problemSet[i]?.id === updated.id) problemSet[i] = updated;
   }
   show(cursor);
-}
-
-async function onResetClick(p) {
-  if (!confirm(`Reset Problem ${cursor + 1} to its original (pre-edit) values? This will undo all content changes (cards, bidding, solution, etc.). Tags, level, format, and category are not affected.`)) return;
-  try {
-    const restored = await window.bpEditor.revertProblem(p.id);
-    onProblemSaved(restored);
-  } catch (e) {
-    alert('Reset failed: ' + (e.message || e));
-  }
 }
 
 // Per-user default set that newly keyed-in problems are auto-filed into.
@@ -3626,7 +3605,7 @@ import {
   listMyAttempts,
   saveProblemAttempts,
 } from './db.js';
-import { openEditor, revertProblem, reloadProblem } from './editor.js';
+import { openEditor, reloadProblem } from './editor.js';
 
 // Expose DB helpers to the legacy inline script (which calls window.bpDb.*
 // from event handlers attached after page load).
@@ -3639,7 +3618,7 @@ window.bpDb = {
   getSetProgress, putSetProgress,
   listMyAttempts, saveProblemAttempts,
 };
-window.bpEditor = { openEditor, revertProblem, reloadProblem };
+window.bpEditor = { openEditor, reloadProblem };
 
 // Hydrate the inline script's _setsCache from the DB. Called after auth has
 // resolved. Triggers a re-render if the sets page is currently visible.
