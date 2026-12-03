@@ -5,6 +5,10 @@
 // Bridge Problems owns problem navigation, source/solution display and attempt
 // persistence; the components own the table, the card play and the solver.
 
+// Bridge Master (the defenders' hidden cards adapt to the user's play): off for
+// every problem until it is revisited.
+const BRIDGE_MASTER_ON = false;
+
 function normalizeLin(lin) {
   return String(lin || '')
     .replace(/mb\|ap\|/gi, 'mb|p|mb|p|mb|p|')
@@ -59,7 +63,7 @@ export async function mountBridgePlayerForProblem(container, problem, options = 
   // defenders' hidden cards adjust to the user's play so only the book's line succeeds.
   // Every declarer problem gets double-dummy defenders (ddDefence below).
   let bridgeMaster = null;
-  if (userIsDeclarer && options.bridgeMaster !== false) {
+  if (BRIDGE_MASTER_ON && userIsDeclarer && options.bridgeMaster !== false) {
     try {
       const { findBridgeMasterSpec } = await import('/bridge-engine/src/adaptive.js');
       bridgeMaster = await findBridgeMasterSpec(problem.problem_id || problem.id);
